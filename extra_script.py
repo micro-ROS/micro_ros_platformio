@@ -10,6 +10,7 @@ import shutil
 
 boards_metas = {
     "portenta_h7_m7" : "colcon.meta",
+    "giga_r1_m7": "colcon.meta",
     "nanorp2040connect" : "colcon_verylowmem.meta",
     "teensy41" : "colcon.meta",
     "teensy40" : "colcon.meta",
