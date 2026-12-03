@@ -1,4 +1,4 @@
-import os, sys
+import os, re, sys
 import yaml
 import shutil
 
@@ -394,32 +394,14 @@ endmacro()
                     bh = bh.replace("std::is_same_v<Allocator, std::allocator<T>>", "std::is_same<Allocator, std::allocator<T>>::value")
                     modified_bh = True
                 if "__EXCEPTIONS" not in bh:
-                    orig_throw1 = '      throw std::invalid_argument("Buffer implementation must not be null");'
-                    patch_throw1 = '#if __EXCEPTIONS || defined(__cpp_exceptions)\n      throw std::invalid_argument("Buffer implementation must not be null");\n#endif'
-                    bh = bh.replace(orig_throw1, patch_throw1)
-
-                    orig_fn = """  void throw_if_not_cpu_backend() const
-  {
-    if (!cpu_impl_) {
-      throw std::runtime_error(
-              "Operation requires CPU backend. Current backend: " +
-              impl_->get_backend_type() +
-              ". Use to_vector() for explicit conversion to CPU.");
-    }
-  }"""
-                    patch_fn = """  void throw_if_not_cpu_backend() const
-  {
-#if __EXCEPTIONS || defined(__cpp_exceptions)
-    if (!cpu_impl_) {
-      throw std::runtime_error(
-              "Operation requires CPU backend. Current backend: " +
-              impl_->get_backend_type() +
-              ". Use to_vector() for explicit conversion to CPU.");
-    }
-#endif
-  }"""
-                    bh = bh.replace(orig_fn, patch_fn)
-                    modified_bh = True
+                    bh_new = re.sub(
+                        r"(?m)^([ \t]*throw\b[^;]+;)",
+                        r"#if __EXCEPTIONS || defined(__cpp_exceptions)\n\1\n#endif",
+                        bh,
+                    )
+                    if bh_new != bh:
+                        bh = bh_new
+                        modified_bh = True
                 # Guard RTTI-dependent typeid fallback in as_cpu_impl (ros2/rosidl#1035, PR #1036).
                 # micro-ROS firmware builds pass -fno-rtti, which rejects typeid at parse time.
                 if "__cpp_rtti" not in bh:
