@@ -420,6 +420,33 @@ endmacro()
   }"""
                     bh = bh.replace(orig_fn, patch_fn)
                     modified_bh = True
+                # Guard RTTI-dependent typeid fallback in as_cpu_impl (ros2/rosidl#1035, PR #1036).
+                # micro-ROS firmware builds pass -fno-rtti, which rejects typeid at parse time.
+                if "__cpp_rtti" not in bh:
+                    orig_typeinfo = "#include <typeinfo>"
+                    patch_typeinfo = (
+                        "#if defined(__cpp_rtti) || defined(__GXX_RTTI) || defined(_CPPRTTI)\n"
+                        "#include <typeinfo>\n"
+                        "#endif"
+                    )
+                    if orig_typeinfo in bh:
+                        bh = bh.replace(orig_typeinfo, patch_typeinfo, 1)
+                        modified_bh = True
+                    orig_typeid = (
+                        "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
+                        "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
+                        "    }"
+                    )
+                    patch_typeid = (
+                        "#if defined(__cpp_rtti) || defined(__GXX_RTTI) || defined(_CPPRTTI)\n"
+                        "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
+                        "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
+                        "    }\n"
+                        "#endif"
+                    )
+                    if orig_typeid in bh:
+                        bh = bh.replace(orig_typeid, patch_typeid, 1)
+                        modified_bh = True
                 if modified_bh:
                     with open(buffer_hpp, "w") as f:
                         f.write(bh)
