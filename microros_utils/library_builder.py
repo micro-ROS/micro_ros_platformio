@@ -99,7 +99,7 @@ class Build:
         
         # Fix build: Ignore rmw_test_fixture_implementation in rolling
         touch_command = ''
-        if self.distro in ('rolling', 'kilted'):
+        if self.distro in ('rolling', 'lyrical', 'kilted'):
             touch_command = 'touch src/ament_cmake_ros/rmw_test_fixture_implementation/COLCON_IGNORE && touch src/ament_cmake_ros/rmw_test_fixture/COLCON_IGNORE && '
         
         command = "cd {} && {} . {} && colcon build --cmake-args -DBUILD_TESTING=OFF -DPython3_EXECUTABLE=`which python`".format(self.dev_folder, touch_command, self.python_env)
@@ -186,7 +186,7 @@ class Build:
     def build_mcu_environment(self, meta_file, toolchain_file, user_meta = ""):
         print("Building micro-ROS library")
 
-        if self.distro == 'rolling':
+        if self.distro in ('rolling', 'lyrical'):
             self.patch_rosidl_buffer()
 
         common_meta_path = self.library_folder + '/metas/common.meta'
