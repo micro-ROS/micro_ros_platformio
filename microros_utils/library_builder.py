@@ -99,8 +99,8 @@ class Build:
         
         # Fix build: Ignore rmw_test_fixture_implementation in rolling
         touch_command = ''
-        if self.distro in ('rolling', 'kilted'):
-            touch_command = 'touch src/ament_cmake_ros/rmw_test_fixture_implementation/COLCON_IGNORE && '
+        if self.distro in ('rolling', 'lyrical', 'kilted'):
+            touch_command = 'touch src/ament_cmake_ros/rmw_test_fixture_implementation/COLCON_IGNORE && touch src/ament_cmake_ros/rmw_test_fixture/COLCON_IGNORE && '
         
         command = "cd {} && {} . {} && colcon build --cmake-args -DBUILD_TESTING=OFF -DPython3_EXECUTABLE=`which python`".format(self.dev_folder, touch_command, self.python_env)
         result = run_cmd(command, env=self.env)
@@ -171,8 +171,23 @@ class Build:
         finally:
             return repos
 
+    def patch_rosidl_buffer(self):
+        cmake_file = os.path.join(self.mcu_src_folder, "rosidl", "rosidl_buffer", "CMakeLists.txt")
+        if not os.path.exists(cmake_file):
+            return
+
+        with open(cmake_file, "r") as f:
+            content = f.read()
+
+        if "-fexceptions" not in content:
+            with open(cmake_file, "a") as f:
+                f.write("\ntarget_compile_options(${PROJECT_NAME} PRIVATE -fexceptions -frtti)\n")
+
     def build_mcu_environment(self, meta_file, toolchain_file, user_meta = ""):
         print("Building micro-ROS library")
+
+        if self.distro in ('rolling', 'lyrical'):
+            self.patch_rosidl_buffer()
 
         common_meta_path = self.library_folder + '/metas/common.meta'
         colcon_command = '. {} && colcon build --merge-install --packages-ignore-regex=.*_cpp --metas {} {} {} --cmake-args -DCMAKE_POSITION_INDEPENDENT_CODE:BOOL=OFF  -DTHIRDPARTY=ON  -DBUILD_SHARED_LIBS=OFF  -DBUILD_TESTING=OFF  -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE={} -DPython3_EXECUTABLE=`which python`'.format(self.python_env, common_meta_path, meta_file, user_meta, toolchain_file)
