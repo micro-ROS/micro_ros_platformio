@@ -101,8 +101,8 @@ A explanation for adding custom targets is also present
 The target ROS 2 distribution can be configured with the `board_microros_distro = <distribution>`, supported values are:
   - `humble`
   - `jazzy`
-  - `kilted` *(default value)*
-  - `lyrical`
+  - `kilted`
+  - `lyrical` *(default value)*
   - `rolling`
 
 ### Transport configuration
