@@ -147,6 +147,8 @@ def configure_sim_mcu():
         return any(os.path.isfile(os.path.join(d, fname)) for d in lib_dirs)
 
     core_libs = [
+        "micro_ros_utilities",
+        "rclc_lifecycle",
         "rclc_parameter",
         "rclc",
         "rcl_action",
