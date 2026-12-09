@@ -22,6 +22,7 @@ int main()
 {
     std::signal(SIGINT, _sim_mcu_sig_handler);
     std::signal(SIGTERM, _sim_mcu_sig_handler);
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     ::setenv("RMW_IMPLEMENTATION", "rmw_microxrcedds", 1);
 
     setup();
