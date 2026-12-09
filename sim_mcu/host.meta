@@ -1,0 +1,38 @@
+{
+  "names": {
+    "rmw_microxrcedds": {
+      "cmake-args": [
+        "-DRMW_UXRCE_TRANSPORT=custom",
+        "-DRMW_UXRCE_MAX_NODES=4",
+        "-DRMW_UXRCE_MAX_PUBLISHERS=10",
+        "-DRMW_UXRCE_MAX_SUBSCRIPTIONS=10",
+        "-DRMW_UXRCE_MAX_SERVICES=6",
+        "-DRMW_UXRCE_MAX_CLIENTS=4",
+        "-DRMW_UXRCE_MAX_HISTORY=4",
+        "-DRMW_UXRCE_STREAM_HISTORY=4",
+        "-DRMW_UXRCE_MAX_TRANSPORT_MTU=1024",
+        "-DRMW_UXRCE_CUSTOM_TRANSPORT_MTU=1024",
+        "-DRMW_UXRCE_NODE_NAME_MAX_LENGTH=60",
+        "-DRMW_UXRCE_TOPIC_NAME_MAX_LENGTH=60",
+        "-DRMW_UXRCE_TYPE_NAME_MAX_LENGTH=100"
+      ]
+    },
+    "microxrcedds_client": {
+      "cmake-args": [
+        "-DUCLIENT_PROFILE_CUSTOM_TRANSPORT=ON",
+        "-DUCLIENT_PROFILE_UDP=OFF",
+        "-DUCLIENT_PROFILE_TCP=OFF",
+        "-DUCLIENT_PROFILE_SERIAL=OFF",
+        "-DUCLIENT_PROFILE_DISCOVERY=OFF",
+        "-DUCLIENT_PROFILE_MULTITHREAD=ON",
+        "-DUCLIENT_PROFILE_SHARED_MEMORY=OFF",
+        "-DUCLIENT_CUSTOM_TRANSPORT_MTU=1024"
+      ]
+    },
+    "rclc_parameter": {
+      "cmake-args": [
+        "-DRCLC_PARAMETER_MAX_STRING_LENGTH=64"
+      ]
+    }
+  }
+}

@@ -34,3 +34,61 @@ jobs:
             export PATH=$PATH:~/.platformio/penv/bin
             cd repo/ci
             pio run -e ${{ matrix.platform }}
+
+    sim_mcu:
+        runs-on: ubuntu-24.04
+        container: microros/micro-ros-agent:jazzy
+
+        steps:
+        - uses: actions/checkout@v5
+        - name: Install build tools & PlatformIO
+          shell: bash
+          run: |
+            set -euo pipefail
+            for attempt in 1 2 3 4; do
+              apt-get update && apt-get install -y --no-install-recommends \
+                git cmake g++ python3-pip python3-venv python3-vcstool python3-colcon-common-extensions \
+                ros-jazzy-ros2topic ros-jazzy-ros2node ros-jazzy-control-msgs && break
+              if [ "$attempt" -eq 4 ]; then exit 1; fi
+              sleep $((attempt * 15))
+            done
+            python3 -m venv /opt/pio-venv
+            /opt/pio-venv/bin/pip install --no-cache-dir platformio
+        - name: Cache Sim MCU client workspace
+          id: cache-sim-ws
+          uses: actions/cache@v4
+          with:
+            path: /tmp/sim_mcu_ws
+            key: sim-mcu-ws-jazzy-${{ hashFiles('sim_mcu/**', 'ci/extra_packages/**') }}
+        - name: Build Sim MCU client workspace
+          if: steps.cache-sim-ws.outputs.cache-hit != 'true'
+          shell: bash
+          run: |
+            set -euo pipefail
+            set +u; source /opt/ros/jazzy/setup.bash; set -u
+            ./sim_mcu/build_client_ws.sh /tmp/sim_mcu_ws jazzy "$PWD/ci/extra_packages"
+        - name: Build and run Sim MCU end-to-end with micro_ros_agent
+          shell: bash
+          run: |
+            set -euo pipefail
+            export PATH="/opt/pio-venv/bin:$PATH"
+            export SIM_MCU_WS=/tmp/sim_mcu_ws
+            export ROS_DOMAIN_ID=57
+            cd ci
+            pio run -e sim_mcu
+
+            set +u
+            source /opt/ros/jazzy/setup.bash
+            source /uros_ws/install/local_setup.bash
+            set -u
+
+            ros2 run micro_ros_agent micro_ros_agent udp4 --port 8888 -v4 > /tmp/agent.log 2>&1 &
+            AGENT_PID=$!
+            sleep 2
+            ./.pio/build/sim_mcu/program > /tmp/sim.log 2>&1 &
+            SIM_PID=$!
+            trap 'kill $SIM_PID $AGENT_PID 2>/dev/null || true' EXIT
+
+            OUT="$(timeout 15 ros2 topic echo --once /microros_platformio_publisher std_msgs/msg/Int32 || true)"
+            echo "$OUT"
+            echo "$OUT" | grep -q "data:"
