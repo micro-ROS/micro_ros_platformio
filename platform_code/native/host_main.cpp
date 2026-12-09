@@ -22,7 +22,7 @@ int main()
 {
     std::signal(SIGINT, _sim_mcu_sig_handler);
     std::signal(SIGTERM, _sim_mcu_sig_handler);
-    ::setenv("RMW_IMPLEMENTATION", "rmw_microxrcedds", 0);
+    ::setenv("RMW_IMPLEMENTATION", "rmw_microxrcedds", 1);
 
     setup();
     while (!g_sim_mcu_stop) {
