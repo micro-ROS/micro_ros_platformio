@@ -42,3 +42,7 @@ repositories:
     type: git
     url: https://github.com/ros2/rcl_interfaces.git
     version: __DISTRO__
+  ros2/unique_identifier_msgs:
+    type: git
+    url: https://github.com/ros2/unique_identifier_msgs.git
+    version: __DISTRO__
