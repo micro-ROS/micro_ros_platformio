@@ -6,9 +6,17 @@ runs:
     - id: install-platformio-env
       shell: bash
       run: |
-        apt update
         export DEBIAN_FRONTEND=noninteractive
-        apt install -y git curl python3 python3-pip python3-venv git cmake
+        for attempt in 1 2 3 4; do
+          if apt-get update -o Acquire::Retries=3 && apt-get install -y -o Acquire::Retries=3 git curl python3 python3-pip python3-venv cmake; then
+            break
+          fi
+          if [ "$attempt" -eq 4 ]; then
+            exit 1
+          fi
+          echo "apt failed (attempt $attempt/4), retrying in 15s..."
+          sleep 15
+        done
         curl -fsSL -o get-platformio.py https://raw.githubusercontent.com/platformio/platformio-core-installer/master/get-platformio.py
         python3 get-platformio.py
         echo 'export PATH=$PATH:~/.platformio/penv/bin' >> ~/.bashrc
