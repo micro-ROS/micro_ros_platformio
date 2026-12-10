@@ -103,7 +103,22 @@ set +u
 source "${WS_DIR}/install/local_setup.bash"
 set -u
 
-echo "[sim_mcu] Pass 2: building full native micro-ROS client workspace ..."
+echo "[sim_mcu] Pass 2: building core interface typesupports (unique_identifier_msgs, action_msgs) ..."
+colcon build \
+    --metas "${SCRIPT_DIR}/host.meta" \
+    --packages-up-to \
+        unique_identifier_msgs \
+        action_msgs \
+    --cmake-args \
+        -DBUILD_TESTING=OFF \
+        -DBUILD_SHARED_LIBS=ON
+
+set +u
+# shellcheck disable=SC1091
+source "${WS_DIR}/install/local_setup.bash"
+set -u
+
+echo "[sim_mcu] Pass 3: building full native micro-ROS client workspace ..."
 colcon build \
     --metas "${SCRIPT_DIR}/host.meta" \
     --cmake-args \
