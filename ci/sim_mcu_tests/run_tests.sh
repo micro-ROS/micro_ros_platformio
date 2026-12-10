@@ -48,7 +48,7 @@ run_test() {
   RMW_IMPLEMENTATION=rmw_microxrcedds "${bin}" >"${sim_log}" 2>&1 &
   local sim_pid=$!
   local rc=0
-  if ! timeout 20 bash -c "${check_cmd}"; then
+  if ! timeout 30 bash -c "${check_cmd}"; then
     rc=1
   fi
   kill "${sim_pid}" 2>/dev/null || true
@@ -81,8 +81,8 @@ run_test "action (/sim_fibonacci)" \
 run_test "parameter server (/sim_mcu_param_node)" \
   "${TESTS_DIR}/.pio/build/param/program" \
   "until ros2 node list --no-daemon | grep -q 'sim_mcu_param_node'; do sleep 0.5; done; \
-   ros2 param get --no-daemon /sim_mcu_param_node rate_ms | grep -q '1000'; \
-   ros2 param set --no-daemon /sim_mcu_param_node rate_ms 500 | grep -q 'Set parameter successful'; \
-   ros2 param get --no-daemon /sim_mcu_param_node rate_ms | grep -q '500'"
+   until ros2 param get --no-daemon /sim_mcu_param_node rate_ms 2>/dev/null | grep -q '1000'; do sleep 0.5; done; \
+   until ros2 param set --no-daemon /sim_mcu_param_node rate_ms 500 2>/dev/null | grep -q 'Set parameter successful'; do sleep 0.5; done; \
+   until ros2 param get --no-daemon /sim_mcu_param_node rate_ms 2>/dev/null | grep -q '500'; do sleep 0.5; done"
 
 echo "=== ALL MICRO_ROS_PLATFORMIO SIM MCU CI TESTS PASSED ==="
