@@ -402,8 +402,8 @@ endmacro()
                     if bh_new != bh:
                         bh = bh_new
                         modified_bh = True
-                # Guard RTTI-dependent typeid fallback in as_cpu_impl (ros2/rosidl#1035, PR #1036).
-                # micro-ROS firmware builds pass -fno-rtti, which rejects typeid at parse time.
+                # Guard RTTI-dependent dynamic_cast and typeid fallback in as_cpu_impl (ros2/rosidl#1035, PR #1036).
+                # micro-ROS firmware builds pass -fno-rtti, which rejects both dynamic_cast and typeid.
                 if "__cpp_rtti" not in bh:
                     orig_typeinfo = "#include <typeinfo>"
                     patch_typeinfo = (
@@ -414,21 +414,47 @@ endmacro()
                     if orig_typeinfo in bh:
                         bh = bh.replace(orig_typeinfo, patch_typeinfo, 1)
                         modified_bh = True
-                    orig_typeid = (
+                    orig_rtti = (
+                        "    if (auto * cpu = dynamic_cast<CpuBufferImpl<T, A> *>(impl)) {\n"
+                        "      return cpu;\n"
+                        "    }\n"
                         "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
                         "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
                         "    }"
                     )
-                    patch_typeid = (
+                    patch_rtti = (
                         "#if defined(__cpp_rtti) || defined(__GXX_RTTI) || defined(_CPPRTTI)\n"
+                        "    if (auto * cpu = dynamic_cast<CpuBufferImpl<T, A> *>(impl)) {\n"
+                        "      return cpu;\n"
+                        "    }\n"
                         "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
+                        "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
+                        "    }\n"
+                        "#else\n"
+                        "    if (impl->get_backend_type() == \"cpu\") {\n"
                         "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
                         "    }\n"
                         "#endif"
                     )
-                    if orig_typeid in bh:
-                        bh = bh.replace(orig_typeid, patch_typeid, 1)
+                    if orig_rtti in bh:
+                        bh = bh.replace(orig_rtti, patch_rtti, 1)
                         modified_bh = True
+                    else:
+                        orig_typeid = (
+                            "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
+                            "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
+                            "    }"
+                        )
+                        patch_typeid = (
+                            "#if defined(__cpp_rtti) || defined(__GXX_RTTI) || defined(_CPPRTTI)\n"
+                            "    if (std::strcmp(typeid(*impl).name(), typeid(CpuBufferImpl<T, A>).name()) == 0) {\n"
+                            "      return static_cast<CpuBufferImpl<T, A> *>(impl);\n"
+                            "    }\n"
+                            "#endif"
+                        )
+                        if orig_typeid in bh:
+                            bh = bh.replace(orig_typeid, patch_typeid, 1)
+                            modified_bh = True
                 if modified_bh:
                     with open(buffer_hpp, "w") as f:
                         f.write(bh)
