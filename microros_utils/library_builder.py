@@ -394,11 +394,17 @@ endmacro()
                     bh = bh.replace("std::is_same_v<Allocator, std::allocator<T>>", "std::is_same<Allocator, std::allocator<T>>::value")
                     modified_bh = True
                 if "__EXCEPTIONS" not in bh:
+                    # Without exceptions a throw becomes std::abort() (as libstdc++ does under
+                    # -fno-exceptions). Simply dropping it would let non-void functions such as
+                    # to_vector() fall off the end (-Werror=return-type), and would carry on
+                    # after an error.
                     bh_new = re.sub(
-                        r"(?m)^([ \t]*throw\b[^;]+;)",
-                        r"#if __EXCEPTIONS || defined(__cpp_exceptions)\n\1\n#endif",
+                        r"(?m)^([ \t]*)(throw\b[^;]+;)",
+                        r"#if __EXCEPTIONS || defined(__cpp_exceptions)\n\1\2\n#else\n\1std::abort();\n#endif",
                         bh,
                     )
+                    if bh_new != bh and "#include <cstdlib>" not in bh_new:
+                        bh_new = bh_new.replace("#include <cstddef>", "#include <cstddef>\n#include <cstdlib>", 1)
                     if bh_new != bh:
                         bh = bh_new
                         modified_bh = True
