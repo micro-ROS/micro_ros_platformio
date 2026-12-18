@@ -459,6 +459,29 @@ endmacro()
                     with open(buffer_hpp, "w") as f:
                         f.write(bh)
 
+            # Guard try/catch blocks in rosidl_buffer/src/c_helpers.cpp (ros2/rosidl#1045).
+            # micro-ROS firmware builds pass -fno-exceptions, which rejects try/catch.
+            # Without exceptions nothing can be thrown, so the try body runs unguarded.
+            c_helpers = os.path.join(self.mcu_src_folder, b_dir, "rosidl_buffer", "src", "c_helpers.cpp")
+            if os.path.exists(c_helpers):
+                with open(c_helpers, "r") as f:
+                    ch = f.read()
+                if "__cpp_exceptions" not in ch:
+                    ch_new = re.sub(
+                        r"(?ms)^(?P<ind>[ \t]*)try \{\n(?P<body>.*?)^(?P=ind)\}(?: catch \([^)]*\) \{\n.*?^(?P=ind)\})+\n",
+                        lambda m: (
+                            "#if defined(__cpp_exceptions) || defined(__EXCEPTIONS)\n"
+                            + m.group(0)
+                            + "#else\n"
+                            + m.group("body")
+                            + "#endif\n"
+                        ),
+                        ch,
+                    )
+                    if ch_new != ch:
+                        with open(c_helpers, "w") as f:
+                            f.write(ch_new)
+
         # 3. Patch rclc timer.c for rcl_timer_init2
         timer_c = os.path.join(self.mcu_src_folder, "rclc", "rclc", "src", "rclc", "timer.c")
         if os.path.exists(timer_c):
