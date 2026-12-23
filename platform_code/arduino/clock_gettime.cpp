@@ -1,7 +1,7 @@
 #include <Arduino.h>
 
 #include <sys/time.h>
-#define micro_rollover_useconds 4294967295
+#define micro_rollover_useconds 4294967296
 
 #if !defined(_POSIX_TIMERS) || !_POSIX_TIMERS
 
