@@ -1,9 +1,13 @@
 name: CI
 
 on:
+    push:
+      branches:
+        - '**'
     pull_request:
       branches:
         - '**'
+    workflow_dispatch:
     schedule:
       - cron: '59 23 * * *' # every day at 23:59 UTC
 
@@ -11,12 +15,11 @@ jobs:
 
     micro_ros_platformio:
         runs-on: ubuntu-24.04
-        container: ubuntu:24.04
 
         strategy:
           fail-fast: false
           matrix:
-            platform: [teensy41, teensy40, teensy36, teensy35, teensy31, due, zero, olimex_e407, esp32dev, nanorp2040connect, portenta_h7_m7, teensy41_eth, nanorp2040connect_wifi, portenta_h7_m7_wifi, esp32dev_wifi, esp32dev_ethernet, portenta_h7_m7_humble, portenta_h7_m7_jazzy, portenta_h7_m7_kilted, portenta_h7_m7_rolling, teensy41_custom, pico, pico2]
+            platform: [teensy41, teensy40, teensy36, teensy35, teensy31, due, zero, olimex_e407, esp32dev, nanorp2040connect, portenta_h7_m7, teensy41_eth, nanorp2040connect_wifi, portenta_h7_m7_wifi, esp32dev_wifi, esp32dev_ethernet, portenta_h7_m7_humble, portenta_h7_m7_jazzy, portenta_h7_m7_kilted, portenta_h7_m7_lyrical, portenta_h7_m7_rolling, teensy41_custom, pico, pico2]
 
         steps:
         - uses: actions/checkout@v5
@@ -30,3 +33,54 @@ jobs:
             export PATH=$PATH:~/.platformio/penv/bin
             cd repo/ci
             pio run -e ${{ matrix.platform }}
+
+    sim_mcu:
+        name: Sim MCU build & live tests (Jazzy)
+        runs-on: ubuntu-24.04
+
+        steps:
+        - uses: actions/checkout@v5
+        - name: Cache Sim MCU client workspace
+          id: cache-sim-ws
+          uses: actions/cache@v4
+          with:
+            path: .sim_mcu_ws/install
+            key: sim-mcu-ws-jazzy-v2-${{ hashFiles('sim_mcu/**', 'ci/extra_packages/**') }}
+        - name: Build and run Sim MCU end-to-end tests in ROS Jazzy container
+          shell: bash
+          env:
+            CACHE_HIT: ${{ steps.cache-sim-ws.outputs.cache-hit }}
+          run: |
+            set -euo pipefail
+            CID=$(docker create --entrypoint bash microros/micro-ros-agent:jazzy -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              for attempt in 1 2 3 4; do
+                apt-get update -o Acquire::Retries=3 && apt-get install -y --no-install-recommends -o Acquire::Retries=3                   git build-essential cmake python3-pip python3-venv python3-vcstool python3-colcon-common-extensions                   ros-jazzy-ros2cli ros-jazzy-ros2topic ros-jazzy-ros2service ros-jazzy-ros2action                   ros-jazzy-ros2param ros-jazzy-ros2node ros-jazzy-control-msgs ros-jazzy-example-interfaces && break
+                if [ "$attempt" -eq 4 ]; then exit 1; fi
+                sleep $((attempt * 15))
+              done
+              python3 -m venv /opt/pio-venv
+              /opt/pio-venv/bin/pip install --no-cache-dir platformio
+              cd /work
+              if [ ! -d /tmp/sim_mcu_ws/install ]; then
+                set +u; source /opt/ros/jazzy/setup.bash; set -u
+                ./sim_mcu/build_client_ws.sh /tmp/sim_mcu_ws jazzy /work/ci/extra_packages
+              fi
+              export PATH="/opt/pio-venv/bin:$PATH"
+              export SIM_MCU_WS=/tmp/sim_mcu_ws
+              set +u
+              source /opt/ros/jazzy/setup.bash
+              source /uros_ws/install/local_setup.bash
+              set -u
+              ./ci/sim_mcu_tests/run_tests.sh
+            ')
+            trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
+            docker cp "$PWD" "$CID:/work"
+            if [ -d .sim_mcu_ws/install ]; then
+              docker cp .sim_mcu_ws "$CID:/tmp/sim_mcu_ws"
+            fi
+            docker start -a "$CID"
+            if [ "${CACHE_HIT:-}" != "true" ]; then
+              mkdir -p .sim_mcu_ws
+              docker cp "$CID:/tmp/sim_mcu_ws/install" .sim_mcu_ws/install
+            fi

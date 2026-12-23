@@ -26,6 +26,12 @@ size_t platformio_transport_write(struct uxrCustomTransport * transport, const u
 
   Stream * stream = (Stream *) transport->args;
   size_t sent = stream->write(buf, len);
+#if defined(ARDUINO_ARCH_ESP32) && defined(ARDUINO_USB_CDC_ON_BOOT) && ARDUINO_USB_CDC_ON_BOOT
+  if (sent == 0 && len > 0) {
+    stream->flush();
+    sent = stream->write(buf, len);
+  }
+#endif
   return sent;
 }
 
@@ -34,7 +40,7 @@ size_t platformio_transport_read(struct uxrCustomTransport * transport, uint8_t 
   (void)errcode;
 
   Stream * stream = (Stream *) transport->args;
-  stream->setTimeout(timeout);
+  stream->setTimeout(timeout > 0 ? timeout + 1 : 0);
   return stream->readBytes((char *)buf, len);
 }
 

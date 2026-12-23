@@ -40,6 +40,7 @@ Supported boards are:
 | `esp32dev`                                   | `espressif32` | `arduino`   | `serial` <br/> `wifi` <br/> `ethernet`*   | `colcon.meta`            |
 | `nanorp2040connect`                          | `raspberrypi` | `arduino`   | `serial` <br/> `wifi_nina`               | `colcon_verylowmem.meta` |
 | `pico`  <br/> `pico2`                        | `raspberrypi` | `arduino`   | `serial`                                 | `colcon.meta`            |
+| `sim_mcu` *(Linux host)*                     | `native`      | *(POSIX shim)* | `sim_udp` <br/> `custom`              | `sim_mcu/host.meta`      |
 
 \* Community contributed
 
@@ -102,6 +103,7 @@ The target ROS 2 distribution can be configured with the `board_microros_distro 
   - `humble`
   - `jazzy`
   - `kilted` *(default value)*
+  - `lyrical`
   - `rolling`
 
 ### Transport configuration
@@ -149,6 +151,42 @@ The transport can be configured with the `board_microros_transport = <transport>
     // Optional hostname, defaults to nullptr (no hostname set)
     set_microros_ethernet_transports(client_ip, gateway, netmask, agent_ip, agent_port, "my-microros-device");
     ```
+
+  - `sim_udp` *(Sim MCU — PlatformIO `platform = native` on Linux)*
+
+    Compiles and runs your Arduino micro-ROS sketch natively on Linux without MCU hardware, talking to a real `micro_ros_agent udp4` over POSIX UDP sockets via `rmw_microxrcedds` (`RMW_UXRCE_TRANSPORT=custom`).
+
+    1. Build the native host micro-ROS client workspace once (requires ROS 2 + `colcon` on the host or inside a ROS 2 Docker container):
+
+       ```bash
+       ./sim_mcu/build_client_ws.sh /tmp/sim_mcu_ws jazzy
+       ```
+
+    2. Add a `[env:sim_mcu]` section to your `platformio.ini`:
+
+       ```ini
+       [env:sim_mcu]
+       platform = native
+       board_microros_distro = jazzy
+       board_microros_transport = sim_udp
+       lib_deps =
+           https://github.com/hippo5329/micro_ros_platformio
+       ```
+
+    3. Select the transport in your sketch (or use `set_microros_serial_transports(Serial)`, which automatically delegates to `set_microros_sim_transports()` on `native`):
+
+       ```cpp
+       #if defined(MICRO_ROS_TRANSPORT_SIM_MCU)
+         set_microros_sim_transports(); // defaults to 127.0.0.1:8888 (env: SIM_MCU_AGENT_IP, SIM_MCU_AGENT_PORT)
+       #endif
+       ```
+
+    4. Build and run against `micro_ros_agent udp4 --port 8888`:
+
+       ```bash
+       SIM_MCU_WS=/tmp/sim_mcu_ws pio run -e sim_mcu
+       ./.pio/build/sim_mcu/program
+       ```
 
   - `custom`
 

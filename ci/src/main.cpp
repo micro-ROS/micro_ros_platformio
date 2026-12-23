@@ -88,6 +88,8 @@ void setup() {
   size_t agent_port = 8888;
 
   set_microros_ethernet_transports(local_ip, gateway, netmask, agent_ip, agent_port, "micro-ros-eth");
+#elif defined(MICRO_ROS_TRANSPORT_SIM_MCU)
+  set_microros_sim_transports();
 #elif defined(MICRO_ROS_TRANSPORT_ARDUINO_CUSTOM)
   rmw_uros_set_custom_transport(
     MICROROS_TRANSPORTS_FRAMING_MODE,
@@ -126,7 +128,7 @@ void setup() {
     &timer,
     &support,
     RCL_MS_TO_NS(100),
-    timer_callback));
+    (rcl_timer_callback_t) timer_callback));
 
   // create executor
   RCCHECK(rclc_executor_init(&executor, &support.context, 1, &allocator));
